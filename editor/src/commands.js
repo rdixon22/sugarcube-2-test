@@ -42,16 +42,36 @@ function expand(template, sel) {
 /*
 	Replaces each selection with its expanded template, selects the placeholder (or places the caret), and gives
 	the editor focus back so that Space or Enter types into the passage instead of re-pressing the toolbar button.
+
+	Twine's editor is a controlled react-codemirror2 instance: it cancels the edit and replays it after React
+	re-renders, then Twine restores a selection snapshot in a microtask.  So when the edit hasn't landed yet, the
+	selection is placed on the next tick, once the text is there.
 */
 function apply(editor, item) {
-	const parts = editor.getSelections().map(sel => expand(sel !== '' && item.selTemplate || item.template, sel));
+	const sels   = editor.getSelections();
+	const parts  = sels.map(sel => expand(sel !== '' && item.selTemplate || item.template, sel));
+	const before = editor.getValue();
+	let   shift  = 0;
+	const starts = editor.listSelections().map((range, i) => {
+		const at = editor.indexFromPos(range.from()) + shift;
+
+		shift += parts[i].text.length - sels[i].length;
+		return at;
+	});
+	const place  = () => editor.setSelections(starts.map((at, i) => ({
+		anchor : editor.posFromIndex(at + parts[i].from),
+		head   : editor.posFromIndex(at + parts[i].to)
+	})));
 
 	editor.replaceSelections(parts.map(part => part.text), 'start');
-	editor.setSelections(editor.listSelections().map((range, i) => {
-		const at = editor.indexFromPos(range.from());
 
-		return { anchor : editor.posFromIndex(at + parts[i].from), head : editor.posFromIndex(at + parts[i].to) };
-	}));
+	if (editor.getValue() !== before) {
+		place();
+	}
+	else {
+		setTimeout(() => editor.getValue() !== before && place());
+	}
+
 	editor.focus();
 }
 

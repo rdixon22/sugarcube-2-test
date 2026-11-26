@@ -143,6 +143,34 @@ test('set without a selection is a template with the caret after the sigil', () 
 	assert.deepEqual(caret(editor), [9, 9]);
 });
 
+test('caret placement survives Twine\'s controlled editor', async () => {
+	const editor = createEditor(plainMode, 'x ');
+	let deferred  = null;
+	let replaying = false;
+
+	// react-codemirror2's Controlled component cancels each edit and replays it after React re-renders.
+	editor.on('beforeChange', (_cm, change) => {
+		if (!replaying) {
+			deferred = { text : change.text.join('\n'), from : change.from, to : change.to };
+			change.cancel();
+		}
+	});
+	editor.setCursor({ line : 0, ch : 2 });
+	createCommands().insertSet(editor);
+
+	const snapshot = editor.listSelections(); // Twine's handleExecCommand snapshots the selection...
+
+	replaying = true;
+	editor.replaceRange(deferred.text, deferred.from, deferred.to);
+	replaying = false;
+	await Promise.resolve();
+	editor.setSelections(snapshot); // ...and restores it in a microtask.
+	await new Promise(resolve => setTimeout(resolve));
+
+	assert.equal(editor.getValue(), 'x <<set $ to value>>');
+	assert.deepEqual(caret(editor), [9, 9]);
+});
+
 test('link shows what its arguments mean and selects the link text', () => {
 	const editor = createEditor(plainMode, '');
 
