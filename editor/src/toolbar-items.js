@@ -71,8 +71,8 @@ const MENUS = [
 			call('numberbox', '"_var" {{cursor}}'),
 			call('checkbox', '"_var" false true'),
 			call('radiobutton', '"_var" "{{cursor}}"'),
-			call('cycle', '"_var"{{cursor}}'),
-			call('listbox', '"_var"{{cursor}}')
+			ins('cycle', '<<cycle "_var">>{{cursor}}<<option "">><</cycle>>'),
+			ins('listbox', '<<listbox "_var">>{{cursor}}<<option "">><</listbox>>')
 		]
 	},
 	{
@@ -94,7 +94,7 @@ const MENUS = [
 			wrap('repeat', '<<repeat {{cursor}}s>>{{sel}}<</repeat>>'),
 			bare('stop'),
 			tag('done'),
-			tag('widget'),
+			wrap('widget', '<<widget "{{cursor}}">>{{sel}}<</widget>>'),
 			call('run'),
 			tag('script')
 		]

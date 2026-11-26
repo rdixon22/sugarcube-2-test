@@ -5,7 +5,9 @@ const assert = require('node:assert/strict');
 const { createCommands } = require('../src/commands');
 const { labelsFor } = require('../src/locale');
 const { toolbar } = require('../src/toolbar');
-const { MENUS } = require('../src/toolbar-items');
+const generateCatalog = require('../build/generate-catalog');
+const { createMacroIndex } = require('../src/macro-index');
+const { MENUS, TOP_LEVEL } = require('../src/toolbar-items');
 const { createEditor } = require('./helpers/codemirror');
 
 const env = { appTheme : 'light', foregroundColor : 'black', locale : 'en-US' };
@@ -120,4 +122,26 @@ test('cursor placement and selection wrapping for if', () => {
 	editor.setSelection({ line : 0, ch : 0 }, { line : 0, ch : 3 });
 	createCommands().insertIf(editor);
 	assert.equal(editor.getValue(), '<<if >>abc<</if>>');
+});
+
+test('every template closes the container macros it opens', () => {
+	const catalog = generateCatalog(generateCatalog.defaults);
+	const index   = createMacroIndex(catalog);
+
+	for (const item of [...TOP_LEVEL, ...MENUS.flatMap(menu => menu.items)]) {
+		const text   = item.template.split('{{sel}}').join('').split('{{cursor}}')
+			.join('');
+		const opened = [...text.matchAll(/<<([^\s>/]+)/g)].map(match => match[1]);
+
+		for (const name of new Set(opened)) {
+			if (index.isContainer(name)) {
+				assert.ok(text.includes(`<</${name}>>`), `${item.id} opens <<${name}>> without closing it`);
+			}
+		}
+
+		if (item.template.startsWith('<<widget')) {
+			assert.match(text, /^<<widget "[^"]*">>/, 'widget needs a quoted name');
+			assert.match(item.template, /^<<widget "\{\{cursor\}\}">>/, 'widget name is the cursor position');
+		}
+	}
 });
