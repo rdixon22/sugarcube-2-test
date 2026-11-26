@@ -167,6 +167,32 @@ describe('SugarCube CodeMirror mode', () => {
 
 		const [nested] = runTokens(factory, '<<if 1>><<for _i to 0; _i lt 2; _i++>>x<<endfor>><<endif>>');
 		assert.ok(!nested.some(token => hasStyle(token, 'error')));
+
+		const [unopened] = runTokens(factory, '<<endif>>');
+		assert.equal(styleOf(unopened, 'endif'), 'error');
+
+		const [script] = runTokens(factory, '<<script>>x = 1;<<endscript>>after $v');
+		assert.equal(styleOf(script, 'x = 1;'), null);
+		assert.equal(styleOf(script, 'endscript'), 'keyword');
+		assert.equal(styleOf(script, '$v'), 'variable-2');
+	});
+
+	test('bare URLs in unquoted HTML attributes stop at < and >', () => {
+		for (const text of [
+			'<img src=http://x/a.png><<if 1>>a<</if>>',
+			'<a href=https://x.com>go</a><<if $x>>a<</if>>'
+		]) {
+			const [tokens] = runTokens(factory, text);
+			assert.ok(!tokens.some(token => hasStyle(token, 'error')), text);
+			assert.equal(styleOf(tokens, 'if', 1), 'keyword', text);
+		}
+	});
+
+	test('quotes inside a multi-line comment in macro args do not open strings', () => {
+		const tokens = runTokens(factory, "<<if $a /* player's\n>> choice */>>x<</if>>");
+		assert.ok(!tokens.flat().some(token => hasStyle(token, 'error')));
+		assert.equal(styleOf(tokens[1], '>> choice */'), 'comment');
+		assert.equal(styleOf(tokens[1], 'if'), 'keyword');
 	});
 
 	test('<< without a macro name is plain text', () => {

@@ -17,7 +17,7 @@ const { parseSquareBracketed } = require('./args');
 const TAG_RE           = new RegExp(`<<(/?${MACRO_NAME})`, 'y');
 const PLAIN_RUN_RE     = /[^<[/"{$_:]+/y;
 const URL_SCHEME_RE    = /(?:file|https?|mailto|ftp|javascript|irc|news|data)$/;
-const URL_REST_RE      = /:[^\s'"]+/y;
+const URL_REST_RE      = /:[^\s'"<>]+/y; // stops at `<` and `>`, so unquoted HTML attributes end the URL
 const IMAGE_OPEN_RE    = /\[[<>]?[Ii][Mm][Gg]\[/y;
 const NOWIKI_OPEN_RE   = /<nowiki>/iy;
 const HTML_OPEN_RE     = /<html>/iy;
@@ -133,7 +133,7 @@ function createModeFactory(macroIndex) {
 		}
 
 		const target = name.slice(3);
-		return macroIndex.kindOf(target) !== 'unknown' && macroIndex.isContainer(target) ? target : null;
+		return macroIndex.isContainer(target) ? target : null;
 	}
 
 	/*
@@ -159,6 +159,7 @@ function createModeFactory(macroIndex) {
 			kind       : macroIndex.kindOf(name),
 			closing    : Boolean(closesTo),
 			inString   : null,
+			inComment  : false,          // inside a `/* */` comment that spans lines
 			error      : false,
 			nameLength : tagName.length, // length of the name token as written
 			named      : false,          // whether the name token has been emitted
@@ -247,6 +248,22 @@ function createModeFactory(macroIndex) {
 		return TOKENS.STRING;
 	}
 
+	// A `/* */` comment in macro args, which may span lines; quotes and `>>` inside it are inert.
+	function argCommentToken(stream, state) {
+		const { macro } = state;
+		const end = closeEnd('*/', stream.string, macro.inComment ? stream.pos : stream.pos + 2);
+
+		if (end === -1) {
+			stream.skipToEnd();
+		}
+		else {
+			stream.pos = end;
+		}
+
+		macro.inComment = end === -1;
+		return TOKENS.COMMENT;
+	}
+
 	function wordToken(stream) {
 		const start = stream.pos;
 		stream.pos = matchEnd(WORD_RE, stream.string, start);
@@ -264,6 +281,10 @@ function createModeFactory(macroIndex) {
 		const ch = string[pos];
 		let end;
 
+		if (state.macro.inComment || ch === '/' && string[pos + 1] === '*') {
+			return argCommentToken(stream, state);
+		}
+
 		if (ch === '>' && string[pos + 1] === '>') {
 			stream.pos += 2;
 			closeMacro(state);
@@ -276,11 +297,6 @@ function createModeFactory(macroIndex) {
 
 		if (ch === '$' || ch === '_') {
 			return variableToken(stream);
-		}
-
-		if (ch === '/' && string[pos + 1] === '*' && (end = closeEnd('*/', string, pos + 2)) !== -1) {
-			stream.pos = end;
-			return TOKENS.COMMENT;
 		}
 
 		if ((end = matchEnd(SPACE_RE, string, pos)) !== -1) {
