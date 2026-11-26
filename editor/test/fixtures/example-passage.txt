@@ -1,0 +1,28 @@
+<<set $gold to 10>><<set _i to 0>>
+<<if $gold gt 5>>You have $gold.<<elseif $gold gt 0>>A little.<<else>>Broke.<</if>>
+Your first item is $player.inventory[0] and the counter is _i.
+<<switch _i>><<case 0>>zero<<default>>other<</switch>>
+<<timed 2s>>first<<next>>second<</timed>>
+<<set $list to [
+	1, 2
+]>>
+<<mywidget "x">>
+<<link "To the Hall" "Hall">><</link>> <<goto "Cave">> <<goto "Cave">>
+<<include "Sidebar">> <<button [[Open|Vault]]>><</button>> <<back "Escape" "Lobby">> <<choice "Kitchen">>
+[[Attic]] [img[images/map.png]]
+<<goto $dest>> <<goto "Hall">> <<goto "Study Hall">>
+/* <<goto "Hidden">>
+still a comment */
+/% <</if>> %/
+<!-- <<else>> -->
+"""<<goto "Nowhere">> $notAVar"""
+<nowiki><<goto "Nowiki">></nowiki>
+<<script>>
+if ((a << 1) >> 0) { x = "<<b>>"; }
+<</script>>
+<</for>>
+<<else>>
+<<if true>><<for _j to 0; _j lt 3; _j++>><</if>>
+<<set $x to "abc
+plain text after unclosed macro
+more plain text

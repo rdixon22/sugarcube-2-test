@@ -3,6 +3,7 @@
 
 # Development
 build/
+!editor/build/
 docs/build/
 node_modules/
 .build
