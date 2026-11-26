@@ -10,20 +10,14 @@
 const { BASE_KEY, FULL_KEY } = require('./version-keys');
 const { createMacroIndex } = require('./macro-index');
 const { createModeFactory } = require('./mode');
+const { parsePassageText } = require('./references');
+const { rewritePassageText } = require('./rewrite');
 
 /*
 	Placeholder members; each is replaced by a real module in a later task.
 */
 function toolbar() {
 	return [];
-}
-
-function parsePassageText() {
-	return [];
-}
-
-function rewritePassageText(text) {
-	return text;
 }
 
 function autocomplete() {
