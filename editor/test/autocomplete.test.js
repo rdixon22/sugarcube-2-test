@@ -51,6 +51,10 @@ describe('macro name completion', () => {
 		assert.ok(texts(result).includes('goto'));
 		assert.deepEqual([result.from.ch, result.to.ch], [2, 6]);
 	});
+
+	test('does not swallow a following word that is not the rest of the name', () => {
+		assert.deepEqual([complete('<<goCave', 4).to.ch], [4]);
+	});
 });
 
 describe('passage name completion', () => {
@@ -80,6 +84,11 @@ describe('passage name completion', () => {
 		const result = complete('<<goto "Cave">>', 10);
 		assert.deepEqual(texts(result), ['Cave']);
 		assert.deepEqual([result.from.ch, result.to.ch], [8, 12]);
+	});
+
+	test('in an unterminated or malformed string, replaces only up to the cursor', () => {
+		assert.equal(complete('You walk <<goto "Ca into the cave.', 19).to.ch, 19);
+		assert.equal(complete('<<goto "Ca then she said "hi">>', 10).to.ch, 10);
 	});
 
 	test('without a context, offers no passage names and does not throw', () => {

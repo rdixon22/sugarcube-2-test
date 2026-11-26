@@ -14,6 +14,7 @@ const TOKENS = require('./tokens');
 
 const TAG_PREFIX_RE = /<<\/?([A-Za-z][\w-]*)$/;
 const NAME_REST_RE  = /^[\w-]*/;
+const AFTER_NAME_RE = /^(?:[\s>]|$)/;
 const QUOTES        = '"\'';
 
 // Regions whose content is never parsed as markup (comments, verbatim, `<<script>>` bodies, …).
@@ -38,6 +39,20 @@ function closingQuote(token, line) {
 }
 
 /*
+	End of the passage name being edited at `ch`: the string's closing quote when only the rest of the name
+	lies before it and it ends the argument (whitespace, `>` or end of line follows); otherwise `ch`.
+*/
+function passageNameEnd(token, line, ch) {
+	const close = closingQuote(token, line);
+
+	if (close === token.end || line.slice(ch, close).includes('>') || !AFTER_NAME_RE.test(line.slice(close + 1))) {
+		return ch;
+	}
+
+	return close;
+}
+
+/*
 	Returns whether the string token `token` is still open at `ch`: `ch` is after its opening quote and not
 	after its closing quote.
 */
@@ -58,8 +73,14 @@ function createAutocomplete(macroIndex) {
 			return undefined;
 		}
 
-		const list = names.filter(candidate => candidate.startsWith(name));
-		const nameEnd = cursor.ch + NAME_REST_RE.exec(editor.getLine(cursor.line).slice(cursor.ch))[0].length;
+		const list  = names.filter(candidate => candidate.startsWith(name));
+		const after = editor.getLine(cursor.line).slice(cursor.ch);
+		const rest  = NAME_REST_RE.exec(after)[0];
+
+		// Replace the rest of the name only if the whole word is a macro name, so a following word is kept.
+		const nameEnd = names.includes(name + rest) && AFTER_NAME_RE.test(after.slice(rest.length))
+			? cursor.ch + rest.length
+			: cursor.ch;
 
 		return list.length > 0
 			? { list, from : { line : cursor.line, ch : nameStart }, to : { line : cursor.line, ch : nameEnd } }
@@ -107,7 +128,7 @@ function createAutocomplete(macroIndex) {
 
 		const needle = typed.toLowerCase();
 		const list   = passageNames.filter(passageName => passageName.toLowerCase().includes(needle));
-		const to     = { line : cursor.line, ch : closingQuote(token, line) };
+		const to     = { line : cursor.line, ch : passageNameEnd(token, line, cursor.ch) };
 
 		return list.length > 0
 			? { list, from : { line : cursor.line, ch : token.start + 1 }, to }

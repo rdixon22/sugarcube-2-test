@@ -6,8 +6,9 @@
 	links and opaque regions, and marks structural errors (stray closing tags and misplaced child tags).
 
 	Intentional divergences from SugarCube's runtime parsing, for a streaming line-by-line mode:
-	  - An unterminated "/' string in macro args abandons the macro at the end of its line (template literals
-	    may span lines).
+	  - An unterminated "/' string in macro args abandons the macro at the end of its line.  A template
+	    literal may span lines; an unterminated one runs to the end of the passage (the runtime instead ends
+	    the tag at the first `>>`).
 	  - `/` in macro args is always division, never the start of a regexp literal (R4).
 	  - Legacy `<<endX>>` tags close the catalog container `X` (R5).
 	  - An unclosed opaque opener (comment, verbatim, `<nowiki>`, `<html>`, `<script>`, `{{{`) runs to the
@@ -293,6 +294,10 @@ function createModeFactory(macroIndex) {
 		const ch = string[pos];
 		let end;
 
+		if (state.macro.inString) {
+			return stringToken(stream, state); // a template literal continued from an earlier line
+		}
+
 		if (state.macro.inComment || ch === '/' && string[pos + 1] === '*') {
 			return argCommentToken(stream, state);
 		}
@@ -303,7 +308,7 @@ function createModeFactory(macroIndex) {
 			return TOKENS.BRACKET;
 		}
 
-		if (state.macro.inString || ch === '"' || ch === "'" || ch === '`') {
+		if (ch === '"' || ch === "'" || ch === '`') {
 			return stringToken(stream, state);
 		}
 

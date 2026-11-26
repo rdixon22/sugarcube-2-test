@@ -203,6 +203,14 @@ describe('SugarCube CodeMirror mode', () => {
 		assert.equal(styleOf(tokens[1], '$y'), 'variable-2');
 	});
 
+	test('>> and /* inside a continued template literal are part of the string', () => {
+		for (const text of ['<<if $x>><<set _s to `a\n>> <</if>>`>><</if>>\nok $z', '<<if `a\n/* b` is $x>>x<</if>>\nok $z']) {
+			const tokens = runTokens(factory, text);
+			assert.ok(!tokens.flat().some(token => hasStyle(token, 'error')), text);
+			assert.equal(styleOf(tokens.at(-1), '$z'), 'variable-2', text);
+		}
+	});
+
 	test('<script> opens an opaque region only as a whole tag name', () => {
 		const [tokens] = runTokens(factory, '<scriptX>$v<<if 1>>a<</if>>');
 		assert.equal(styleOf(tokens, '$v'), 'variable-2');
