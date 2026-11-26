@@ -13,12 +13,12 @@ const autocomplete = createAutocomplete(macroIndex);
 const modeFactory  = createModeFactory(macroIndex);
 const passageNames = ['Cave', 'Study Hall'];
 
-// Runs the provider on `text` with the cursor at the end of its last line.
-function complete(text) {
+// Runs the provider on `text` with the cursor at `ch` on its last line (default: the end of that line).
+function complete(text, ch) {
 	const editor = createEditor(modeFactory, text);
 	const line   = editor.lastLine();
 
-	editor.setCursor({ line, ch : editor.getLine(line).length });
+	editor.setCursor({ line, ch : ch === undefined ? editor.getLine(line).length : ch });
 	return autocomplete(editor, { passageNames });
 }
 
@@ -45,6 +45,12 @@ describe('macro name completion', () => {
 	test('no candidates', () => {
 		assert.equal(complete('<<zzz'), undefined);
 	});
+
+	test('inside an existing name, replaces the whole name', () => {
+		const result = complete('<<goto "Cave">>', 4);
+		assert.ok(texts(result).includes('goto'));
+		assert.deepEqual([result.from.ch, result.to.ch], [2, 6]);
+	});
 });
 
 describe('passage name completion', () => {
@@ -68,6 +74,19 @@ describe('passage name completion', () => {
 	test('link passage follows the link text', () => {
 		assert.deepEqual(texts(complete('<<link "To the Hall" "')), passageNames);
 		assert.equal(complete('<<link "'), undefined);
+	});
+
+	test('inside an existing string, replaces up to the closing quote', () => {
+		const result = complete('<<goto "Cave">>', 10);
+		assert.deepEqual(texts(result), ['Cave']);
+		assert.deepEqual([result.from.ch, result.to.ch], [8, 12]);
+	});
+
+	test('without a context, offers no passage names and does not throw', () => {
+		const editor = createEditor(modeFactory, '<<goto "');
+
+		editor.setCursor({ line : 0, ch : 8 });
+		assert.equal(autocomplete(editor), undefined);
 	});
 
 	test('non-passage arguments and closed macros', () => {

@@ -85,4 +85,14 @@ describe('catalog from temporary sources', () => {
 			return true;
 		});
 	});
+
+	test('throws naming the file for a non-literal tags value', () => {
+		['TAGS', "[...TAGS, 'b']", "['a', b]"].forEach((tags, i) => {
+			const macroDir = path.join(tmpDir, `bad-tags-${i}`);
+			fs.mkdirSync(macroDir);
+			fs.writeFileSync(path.join(macroDir, 'dynamic-tags.js'), `Macro.add('x', {tags : ${tags}, handler() {}});\n`);
+
+			assert.throws(() => generateCatalog({ macroDir, deprecatedFile }), /dynamic-tags\.js/, tags);
+		});
+	});
 });

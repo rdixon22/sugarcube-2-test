@@ -15,7 +15,7 @@ const call = (id, args = '{{cursor}}') => ins(id, `<<${id} ${args}>>`);
 const bare = id => ins(id, `<<${id}>>`);
 
 const TOP_LEVEL = [
-	ins('set', '<<set {{cursor}}>>{{sel}}'),
+	ins('set', '<<set {{sel}}{{cursor}}>>'),
 	ins('if', '<<if {{cursor}}>>{{sel}}<</if>>'),
 	ins('link', '<<link "{{cursor}}">>{{sel}}<</link>>')
 ];

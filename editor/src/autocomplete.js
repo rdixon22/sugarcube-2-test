@@ -13,6 +13,7 @@ const { passageArgs } = require('./passage-args');
 const TOKENS = require('./tokens');
 
 const TAG_PREFIX_RE = /<<\/?([A-Za-z][\w-]*)$/;
+const NAME_REST_RE  = /^[\w-]*/;
 const QUOTES        = '"\'';
 
 // Regions whose content is never parsed as markup (comments, verbatim, `<<script>>` bodies, …).
@@ -20,27 +21,28 @@ const isOpaqueRegion = region => region !== null && region !== 'macro-args';
 
 const isTagOpener = token => token.type === TOKENS.BRACKET && (token.string === '<<' || token.string === '<</');
 
+// Index of the closing quote of the string token `token`, or the token's end if it is unterminated.
+function closingQuote(token, line) {
+	const quote = line[token.start];
+
+	for (let i = token.start + 1; i < token.end; ++i) {
+		if (line[i] === '\\') {
+			++i;
+		}
+		else if (line[i] === quote) {
+			return i;
+		}
+	}
+
+	return token.end;
+}
+
 /*
 	Returns whether the string token `token` is still open at `ch`: `ch` is after its opening quote and not
 	after its closing quote.
 */
 function isOpenAt(token, line, ch) {
-	const quote = line[token.start];
-
-	if (!QUOTES.includes(quote) || ch <= token.start) {
-		return false;
-	}
-
-	for (let i = token.start + 1; i < ch; ++i) {
-		if (line[i] === '\\') {
-			++i;
-		}
-		else if (line[i] === quote) {
-			return false;
-		}
-	}
-
-	return true;
+	return QUOTES.includes(line[token.start]) && ch > token.start && ch <= closingQuote(token, line);
 }
 
 function createAutocomplete(macroIndex) {
@@ -57,9 +59,10 @@ function createAutocomplete(macroIndex) {
 		}
 
 		const list = names.filter(candidate => candidate.startsWith(name));
+		const nameEnd = cursor.ch + NAME_REST_RE.exec(editor.getLine(cursor.line).slice(cursor.ch))[0].length;
 
 		return list.length > 0
-			? { list, from : { line : cursor.line, ch : nameStart }, to : cursor }
+			? { list, from : { line : cursor.line, ch : nameStart }, to : { line : cursor.line, ch : nameEnd } }
 			: undefined;
 	}
 
@@ -104,9 +107,10 @@ function createAutocomplete(macroIndex) {
 
 		const needle = typed.toLowerCase();
 		const list   = passageNames.filter(passageName => passageName.toLowerCase().includes(needle));
+		const to     = { line : cursor.line, ch : closingQuote(token, line) };
 
 		return list.length > 0
-			? { list, from : { line : cursor.line, ch : token.start + 1 }, to : cursor }
+			? { list, from : { line : cursor.line, ch : token.start + 1 }, to }
 			: undefined;
 	}
 
@@ -120,7 +124,7 @@ function createAutocomplete(macroIndex) {
 		}
 
 		if (type.includes(TOKENS.STRING)) {
-			return passageCompletion(editor, cursor, token, context.passageNames || []);
+			return passageCompletion(editor, cursor, token, context && context.passageNames || []);
 		}
 
 		const match = TAG_PREFIX_RE.exec(editor.getLine(cursor.line).slice(0, cursor.ch));

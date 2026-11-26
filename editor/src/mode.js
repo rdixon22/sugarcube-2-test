@@ -5,6 +5,15 @@
 	CodeMirror 5 mode for SugarCube passages: a line-by-line state machine that highlights macros, variables,
 	links and opaque regions, and marks structural errors (stray closing tags and misplaced child tags).
 
+	Intentional divergences from SugarCube's runtime parsing, for a streaming line-by-line mode:
+	  - An unterminated "/' string in macro args abandons the macro at the end of its line (template literals
+	    may span lines).
+	  - `/` in macro args is always division, never the start of a regexp literal (R4).
+	  - Legacy `<<endX>>` tags close the catalog container `X` (R5).
+	  - An unclosed opaque opener (comment, verbatim, `<nowiki>`, `<html>`, `<script>`, `{{{`) runs to the
+	    end of the passage.
+	  - Line 26 of the example fixture keeps macro styling on its own line before the macro is abandoned (R7).
+
 ***********************************************************************************************************************/
 'use strict';
 
@@ -21,7 +30,7 @@ const URL_REST_RE      = /:[^\s'"<>]+/y; // stops at `<` and `>`, so unquoted HT
 const IMAGE_OPEN_RE    = /\[[<>]?[Ii][Mm][Gg]\[/y;
 const NOWIKI_OPEN_RE   = /<nowiki>/iy;
 const HTML_OPEN_RE     = /<html>/iy;
-const SCRIPT_OPEN_RE   = /<script[^>]*>/iy;
+const SCRIPT_OPEN_RE   = /<script(?=[\s>])[^>]*>/iy;
 const SCRIPT_CLOSER_RE = /<<(?:\/|end)script\s*>>/g;
 const SPACE_RE         = /\s+/y;
 const ARG_LINK_RE      = /\[(?:[<>]?[Ii][Mm][Gg])?\[[^\r\n]*?\]\]+/y;
@@ -229,16 +238,19 @@ function createModeFactory(macroIndex) {
 		state.macro = null;
 	}
 
+	// A string in macro args, or the rest of a template literal continued from an earlier line.
 	function stringToken(stream, state) {
 		const { string } = stream;
-		const quote = string[stream.pos];
+		const { macro } = state;
+		const quote = macro.inString || string[stream.pos];
 
-		for (let i = stream.pos + 1; i < string.length; ++i) {
+		for (let i = macro.inString ? stream.pos : stream.pos + 1; i < string.length; ++i) {
 			if (string[i] === '\\') {
 				++i;
 			}
 			else if (string[i] === quote) {
 				stream.pos = i + 1;
+				macro.inString = null;
 				return TOKENS.STRING;
 			}
 		}
@@ -291,7 +303,7 @@ function createModeFactory(macroIndex) {
 			return TOKENS.BRACKET;
 		}
 
-		if (ch === '"' || ch === "'" || ch === '`') {
+		if (state.macro.inString || ch === '"' || ch === "'" || ch === '`') {
 			return stringToken(stream, state);
 		}
 
@@ -338,8 +350,9 @@ function createModeFactory(macroIndex) {
 
 		const style = argToken(stream, state);
 
-		// An unterminated string abandons the macro, so the following lines read as prose.
-		if (state.macro && state.macro.inString && stream.eol()) {
+		// An unterminated "/' string abandons the macro, so the following lines read as prose; a template
+		// literal may span lines.
+		if (state.macro && state.macro.inString && state.macro.inString !== '`' && stream.eol()) {
 			state.macro = null;
 			state.region = null;
 		}

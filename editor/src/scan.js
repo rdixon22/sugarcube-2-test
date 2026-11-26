@@ -18,7 +18,7 @@ const URL_FIRST       = 'fhmjind';
 const IMAGE_OPEN_RE   = /\[[<>]?[Ii][Mm][Gg]\[/y;
 const NOWIKI_OPEN_RE  = /<[Nn][Oo][Ww][Ii][Kk][Ii]>/y;
 const HTML_OPEN_RE    = /<[Hh][Tt][Mm][Ll]>/y;
-const SCRIPT_OPEN_RE  = /<[Ss][Cc][Rr][Ii][Pp][Tt]/y;
+const SCRIPT_OPEN_RE  = /<[Ss][Cc][Rr][Ii][Pp][Tt](?=[\s>])/y;
 const NOWIKI_CLOSE_RE = /<\/[Nn][Oo][Ww][Ii][Kk][Ii]>/g;
 const HTML_CLOSE_RE   = /<\/[Hh][Tt][Mm][Ll]>/g;
 const SCRIPT_CLOSE_RE = /<\/[Ss][Cc][Rr][Ii][Pp][Tt]>/g;

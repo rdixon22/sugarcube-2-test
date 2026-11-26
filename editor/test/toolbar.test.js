@@ -130,6 +130,15 @@ test('cursor placement and selection wrapping for if', () => {
 	assert.equal(editor.getValue(), '<<if >>abc<</if>>');
 });
 
+test('set puts the selection inside the macro', () => {
+	const editor = createEditor(plainMode, 'x $gold to 5 y');
+
+	editor.setSelection({ line : 0, ch : 2 }, { line : 0, ch : 12 });
+	createCommands().insertSet(editor);
+	assert.equal(editor.getValue(), 'x <<set $gold to 5>> y');
+	assert.deepEqual([editor.getCursor().line, editor.getCursor().ch], [0, 18]);
+});
+
 test('every template closes the container macros it opens', () => {
 	const catalog = generateCatalog(generateCatalog.defaults);
 	const index   = createMacroIndex(catalog);

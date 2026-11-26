@@ -140,6 +140,11 @@ describe('opaque regions and robustness', () => {
 		}
 	});
 
+	test('<script> hides macros only as a whole tag name', () => {
+		assert.deepEqual(macros('<scriptX><<goto "A">></script>').map(item => item.name), ['goto']);
+		assert.deepEqual(macros('<script type="x"><<goto "A">></script>'), []);
+	});
+
 	test('unterminated macro is not reported and does not throw', () => {
 		assert.deepEqual(macros('<<set $x to "abc\nplain'), []);
 	});

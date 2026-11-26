@@ -83,9 +83,14 @@ function macroDefinition(call, file, deprecated) {
 	}
 
 	const tagsProp = arg.properties.find(prop => prop.type === 'ObjectProperty' && propertyKeyName(prop) === 'tags');
-	const childTags = tagsProp && tagsProp.value.type === 'ArrayExpression'
-		? tagsProp.value.elements.filter(el => el && el.type === 'StringLiteral').map(el => el.value)
-		: [];
+	const tags     = tagsProp && tagsProp.value;
+
+	if (tags && tags.type !== 'NullLiteral'
+		&& !(tags.type === 'ArrayExpression' && tags.elements.every(el => el && el.type === 'StringLiteral'))) {
+		throw sourceError(file, tags, 'Macro.add() tags must be null or an array of string literals');
+	}
+
+	const childTags = tags && tags.type === 'ArrayExpression' ? tags.elements.map(el => el.value) : [];
 
 	return { container : Boolean(tagsProp), childTags, deprecated };
 }

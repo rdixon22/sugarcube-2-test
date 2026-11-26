@@ -195,6 +195,23 @@ describe('SugarCube CodeMirror mode', () => {
 		assert.equal(styleOf(tokens[1], 'if'), 'keyword');
 	});
 
+	test('a template literal spanning lines in container args does not abandon the macro', () => {
+		const tokens = runTokens(factory, '<<if `a\nb` is $x>>x<</if>> then $y');
+		assert.ok(!tokens.flat().some(token => hasStyle(token, 'error')));
+		assert.equal(styleOf(tokens[1], 'b`'), 'string');
+		assert.equal(styleOf(tokens[1], 'if'), 'keyword');
+		assert.equal(styleOf(tokens[1], '$y'), 'variable-2');
+	});
+
+	test('<script> opens an opaque region only as a whole tag name', () => {
+		const [tokens] = runTokens(factory, '<scriptX>$v<<if 1>>a<</if>>');
+		assert.equal(styleOf(tokens, '$v'), 'variable-2');
+		assert.equal(styleOf(tokens, 'if'), 'keyword');
+
+		const [tag] = runTokens(factory, '<script type="x">$v</script>');
+		assert.ok(!tag.some(token => token.style === 'variable-2'));
+	});
+
 	test('<< without a macro name is plain text', () => {
 		const [first, second] = runTokens(factory, 'Press << to go back\nNext line $x.');
 		assert.ok(!first.some(token => hasStyle(token, 'bracket') || hasStyle(token, 'keyword')));
