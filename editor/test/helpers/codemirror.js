@@ -56,6 +56,7 @@ function loadCodeMirror() {
 		getBoundingClientRect : () => zeroRect,
 		getClientRects        : () => []
 	});
+	window.focus = () => {}; // CodeMirror's focus() calls it; jsdom doesn't implement it
 	setGlobal('window', window);
 	setGlobal('document', window.document);
 	setGlobal('navigator', window.navigator);

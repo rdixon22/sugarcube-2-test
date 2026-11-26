@@ -13,12 +13,12 @@ module.exports = {
 	if                : 'If',
 	link              : 'Link',
 	// Menus
-	'menu.navigation' : 'Navigation',
+	'menu.navigation' : 'Nav',
 	'menu.logic'      : 'Logic',
 	'menu.display'    : 'Display',
 	'menu.input'      : 'Input',
 	'menu.audio'      : 'Audio',
-	'menu.timing'     : 'Timing & code',
+	'menu.timing'     : 'Control',
 	// Navigation
 	goto              : 'Go to passage',
 	include           : 'Include passage',
@@ -59,7 +59,7 @@ module.exports = {
 	playlist          : 'Playlist',
 	masteraudio       : 'Master audio',
 	waitforaudio      : 'Wait for audio',
-	// Timing & code
+	// Control
 	timed             : 'Timed',
 	repeat            : 'Repeat',
 	stop              : 'Stop',

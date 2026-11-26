@@ -2,7 +2,7 @@
 
 	editor/src/toolbar.js
 
-	Builds the Twine toolbar description.  Pure: it only reads the current selection.
+	Builds the Twine toolbar description.  Pure: every item is always enabled, so it doesn't read the editor.
 
 ***********************************************************************************************************************/
 'use strict';
@@ -12,18 +12,15 @@ const { iconFor } = require('./icons');
 const { labelsFor } = require('./locale');
 const { MENUS, TOP_LEVEL } = require('./toolbar-items');
 
-function toolbar(editor, environment) {
+function toolbar(_editor, environment) {
 	const labels   = labelsFor(environment.locale);
 	const color    = environment.foregroundColor;
-	const noSel    = editor.getSelection() === '';
 	const button   = item => ({
 		type    : 'button',
 		command : commandName(item),
 		label   : labels[item.id]
 	});
-	const menuItem = item => item === 'separator'
-		? { type : 'separator' }
-		: { ...button(item), disabled : item.kind === 'wrap' && noSel };
+	const menuItem = item => item === 'separator' ? { type : 'separator' } : button(item);
 
 	return [
 		...TOP_LEVEL.map(item => ({ ...button(item), icon : iconFor(item.id, color) })),

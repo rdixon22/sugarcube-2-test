@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('node:test');
+const { after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createCommands } = require('../src/commands');
 const { labelsFor } = require('../src/locale');
@@ -8,7 +9,8 @@ const { toolbar } = require('../src/toolbar');
 const generateCatalog = require('../build/generate-catalog');
 const { createMacroIndex } = require('../src/macro-index');
 const { MENUS, TOP_LEVEL } = require('../src/toolbar-items');
-const { createEditor } = require('./helpers/codemirror');
+const { createEditor, runTokens } = require('./helpers/codemirror');
+const { createModeFactory } = require('../src/mode');
 
 const env = { appTheme : 'light', foregroundColor : 'black', locale : 'en-US' };
 const plainMode = () => ({ token : stream => { stream.skipToEnd(); return null; } });
@@ -29,8 +31,14 @@ function fakeEditor(sel) {
 	return strict;
 }
 
+// A focused CodeMirror keeps polling its input, which would keep the test process alive.
+after(() => globalThis.window && globalThis.window.close());
+
 const menuChildren = bar => bar.filter(i => i.type === 'menu').flatMap(m => m.items);
-const wraps = new Set(MENUS.flatMap(m => m.items).filter(i => i !== 'separator' && i.kind === 'wrap').map(i => i.id));
+const allItems = () => [...TOP_LEVEL, ...MENUS.flatMap(menu => menu.items)];
+const templatesOf = item => [item.template, item.selTemplate].filter(Boolean);
+const stripMarkers = template => template.replace(/\{\{(sel|cursor|\/cursor)\}\}/g, '');
+const caret = editor => [editor.getCursor('from').ch, editor.getCursor('to').ch];
 
 test('top level buttons and menus', () => {
 	const bar    = toolbar(fakeEditor(''), env);
@@ -54,20 +62,16 @@ test('top level buttons and menus', () => {
 	}
 });
 
-test('menu labels cover their items (widget, run and script sit under "Timing & code")', () => {
+test('menu labels are short (widget, run and script sit under "Control")', () => {
 	assert.deepEqual(toolbar(fakeEditor(''), env).filter(i => i.type === 'menu').map(i => i.label), [
-		'Navigation', 'Logic', 'Display', 'Input', 'Audio', 'Timing & code'
+		'Nav', 'Logic', 'Display', 'Input', 'Audio', 'Control'
 	]);
 });
 
-test('wrap items are disabled only without a selection', () => {
-	for (const [sel, expected] of [['', true], ['text', false]]) {
-		const children = menuChildren(toolbar(fakeEditor(sel), env)).filter(i => i.type === 'button');
-
-		for (const child of children) {
-			const isWrap = wraps.has(child.command.replace(/^(wrap|insert)/, '').replace(/^./, chr => chr.toLowerCase()));
-
-			assert.equal(child.disabled, isWrap && expected, child.command);
+test('every item is enabled with or without a selection', () => {
+	for (const sel of ['', 'text']) {
+		for (const item of toolbar(fakeEditor(sel), env).flatMap(i => i.items || [i])) {
+			assert.ok(!item.disabled, item.command);
 		}
 	}
 });
@@ -119,15 +123,78 @@ test('cursor placement and selection wrapping for if', () => {
 
 	editor.setCursor({ line : 0, ch : 3 });
 	createCommands().insertIf(editor);
-	assert.equal(editor.getValue(), 'abc<<if >><</if>>');
-	const cursor = editor.getCursor();
-
-	assert.deepEqual([cursor.line, cursor.ch], [0, 8]);
+	assert.equal(editor.getValue(), 'abc<<if condition>><</if>>');
+	assert.equal(editor.getSelection(), 'condition');
+	assert.deepEqual(caret(editor), [8, 17]);
 
 	editor.setValue('abc');
 	editor.setSelection({ line : 0, ch : 0 }, { line : 0, ch : 3 });
 	createCommands().insertIf(editor);
-	assert.equal(editor.getValue(), '<<if >>abc<</if>>');
+	assert.equal(editor.getValue(), '<<if condition>>abc<</if>>');
+	assert.equal(editor.getSelection(), 'condition');
+});
+
+test('set without a selection is a template with the caret after the sigil', () => {
+	const editor = createEditor(plainMode, 'x ');
+
+	editor.setCursor({ line : 0, ch : 2 });
+	createCommands().insertSet(editor);
+	assert.equal(editor.getValue(), 'x <<set $ to value>>');
+	assert.deepEqual(caret(editor), [9, 9]);
+});
+
+test('link shows what its arguments mean and selects the link text', () => {
+	const editor = createEditor(plainMode, '');
+
+	createCommands().insertLink(editor);
+	assert.equal(editor.getValue(), '<<link "text" "Passage">><</link>>');
+	assert.equal(editor.getSelection(), 'text');
+});
+
+test('wrap items work without a selection', () => {
+	const editor = createEditor(plainMode, '');
+
+	createCommands().wrapIfElse(editor);
+	assert.equal(editor.getValue(), '<<if condition>><<else>><</if>>');
+	assert.equal(editor.getSelection(), 'condition');
+
+	editor.setValue('');
+	createCommands().wrapNobr(editor);
+	assert.equal(editor.getValue(), '<<nobr>><</nobr>>');
+	assert.deepEqual(caret(editor), [8, 8]);
+});
+
+test('every command gives the editor focus back', () => {
+	const commands = createCommands();
+	const editor   = createEditor(plainMode, '');
+
+	for (const name of Object.keys(commands)) {
+		editor.getInputField().blur();
+		assert.ok(!editor.hasFocus());
+		commands[name](editor);
+		assert.ok(editor.hasFocus(), name);
+	}
+});
+
+test('selected text that looks like a marker is inserted literally', () => {
+	const editor = createEditor(plainMode, '{{cursor}}');
+
+	editor.execCommand('selectAll');
+	createCommands().wrapSilent(editor);
+	assert.equal(editor.getValue(), '<<silent>>{{cursor}}<</silent>>');
+	assert.deepEqual(caret(editor), [20, 20]);
+});
+
+test('no template is flagged as an error by the SugarCube mode', () => {
+	const factory = createModeFactory(createMacroIndex(generateCatalog(generateCatalog.defaults)));
+
+	for (const item of allItems()) {
+		for (const template of templatesOf(item)) {
+			const tokens = runTokens(factory, stripMarkers(template).replace(/\{\{sel\}\}/g, '')).flat();
+
+			assert.ok(!tokens.some(token => (token.style || '').split(' ').includes('error')), `${item.id}: ${template}`);
+		}
+	}
 });
 
 test('set puts the selection inside the macro', () => {
@@ -143,9 +210,8 @@ test('every template closes the container macros it opens', () => {
 	const catalog = generateCatalog(generateCatalog.defaults);
 	const index   = createMacroIndex(catalog);
 
-	for (const item of [...TOP_LEVEL, ...MENUS.flatMap(menu => menu.items)]) {
-		const text   = item.template.split('{{sel}}').join('').split('{{cursor}}')
-			.join('');
+	for (const item of allItems()) {
+		const text   = stripMarkers(item.template);
 		const opened = [...text.matchAll(/<<([^\s>/]+)/g)].map(match => match[1]);
 
 		for (const name of new Set(opened)) {
@@ -156,7 +222,7 @@ test('every template closes the container macros it opens', () => {
 
 		if (item.template.startsWith('<<widget')) {
 			assert.match(text, /^<<widget "[^"]*">>/, 'widget needs a quoted name');
-			assert.match(item.template, /^<<widget "\{\{cursor\}\}">>/, 'widget name is the cursor position');
+			assert.match(item.template, /^<<widget "\{\{cursor\}\}name\{\{\/cursor\}\}">>/, 'widget name is the placeholder');
 		}
 	}
 });
