@@ -18,7 +18,7 @@ module.exports = {
 	'menu.display'    : 'Display',
 	'menu.input'      : 'Input',
 	'menu.audio'      : 'Audio',
-	'menu.timing'     : 'Timing',
+	'menu.timing'     : 'Timing & code',
 	// Navigation
 	goto              : 'Go to passage',
 	include           : 'Include passage',
@@ -59,7 +59,7 @@ module.exports = {
 	playlist          : 'Playlist',
 	masteraudio       : 'Master audio',
 	waitforaudio      : 'Wait for audio',
-	// Timing
+	// Timing & code
 	timed             : 'Timed',
 	repeat            : 'Repeat',
 	stop              : 'Stop',

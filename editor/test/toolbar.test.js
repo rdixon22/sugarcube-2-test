@@ -54,6 +54,12 @@ test('top level buttons and menus', () => {
 	}
 });
 
+test('menu labels cover their items (widget, run and script sit under "Timing & code")', () => {
+	assert.deepEqual(toolbar(fakeEditor(''), env).filter(i => i.type === 'menu').map(i => i.label), [
+		'Navigation', 'Logic', 'Display', 'Input', 'Audio', 'Timing & code'
+	]);
+});
+
 test('wrap items are disabled only without a selection', () => {
 	for (const [sel, expected] of [['', true], ['text', false]]) {
 		const children = menuChildren(toolbar(fakeEditor(sel), env)).filter(i => i.type === 'button');
