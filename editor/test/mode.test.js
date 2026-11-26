@@ -54,8 +54,8 @@ describe('SugarCube CodeMirror mode on the example passage', () => {
 	});
 
 	test('line 2: child tags, closing tag, prose variable', () => {
-		assert.equal(styleOf(line(2), 'elseif'), 'def');
-		assert.equal(styleOf(line(2), 'else'), 'def');
+		assert.equal(styleOf(line(2), 'elseif'), 'keyword');
+		assert.equal(styleOf(line(2), 'else'), 'keyword');
 		assert.equal(styleOf(line(2), 'if', 1), 'keyword');
 		assert.equal(styleOf(line(2), '$gold', 1), 'variable-2');
 	});
@@ -67,9 +67,9 @@ describe('SugarCube CodeMirror mode on the example passage', () => {
 	});
 
 	test('lines 4-5: switch and timed child tags', () => {
-		assert.equal(styleOf(line(4), 'case'), 'def');
-		assert.equal(styleOf(line(4), 'default'), 'def');
-		assert.equal(styleOf(line(5), 'next'), 'def');
+		assert.equal(styleOf(line(4), 'case'), 'keyword');
+		assert.equal(styleOf(line(4), 'default'), 'keyword');
+		assert.equal(styleOf(line(5), 'next'), 'keyword');
 	});
 
 	test('lines 6-9: multi-line arguments end at the closing >>', () => {
@@ -93,8 +93,8 @@ describe('SugarCube CodeMirror mode on the example passage', () => {
 	});
 
 	test('line 12: prose links are single link tokens', () => {
-		assert.equal(styleOf(line(12), '[[Attic]]'), 'link');
-		assert.equal(styleOf(line(12), '[img[images/map.png]]'), 'link');
+		assert.equal(styleOf(line(12), '[[Attic]]'), 'link sugarcube-link');
+		assert.equal(styleOf(line(12), '[img[images/map.png]]'), 'link sugarcube-link');
 	});
 
 	test('lines 14-17: comments', () => {
@@ -233,4 +233,23 @@ describe('SugarCube CodeMirror mode', () => {
 		const [html] = runTokens(factory, '<b>bold</b> a < b > c');
 		assert.ok(!html.some(token => hasStyle(token, 'error') || hasStyle(token, 'keyword')));
 	});
+});
+
+test('true, false and the other literals get the SugarCube atom style', () => {
+	const tokens = runTokens(factory, '<<set $a to true, $b to false, $c to null>>').flat();
+
+	for (const word of ['true', 'false', 'null']) {
+		assert.equal(styleOf(tokens, word), 'atom sugarcube-atom');
+	}
+});
+
+test('the mode injects its link and atom colors into the page once', () => {
+	createEditor(factory, '[[A]]');
+	createEditor(factory, 'true');
+
+	const styles = document.querySelectorAll('#cm-sugarcube-2');
+
+	assert.equal(styles.length, 1);
+	assert.match(styles[0].textContent, /\.cm-sugarcube-link \{/);
+	assert.match(styles[0].textContent, /\[data-app-theme="dark"\] \.cm-s-default \.cm-sugarcube-atom \{/);
 });

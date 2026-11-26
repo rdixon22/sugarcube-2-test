@@ -21,6 +21,7 @@
 /* eslint-disable no-param-reassign -- CodeMirror's mode API works by advancing the stream and mutating the state. */
 
 const { MACRO_NAME, VARIABLE_RE } = require('./patterns');
+const { injectStyles } = require('./styles');
 const TOKENS = require('./tokens');
 const { parseSquareBracketed } = require('./args');
 
@@ -479,6 +480,8 @@ function createModeFactory(macroIndex) {
 	}
 
 	return function sugarCubeMode() {
+		injectStyles();
+
 		return {
 			startState() {
 				return { stack : [], region : null, macro : null };
