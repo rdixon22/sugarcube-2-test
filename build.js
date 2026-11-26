@@ -249,6 +249,11 @@ if (_opts.build) {
 	if (_buildForTwine2 && CONFIG.twine2) {
 		console.log('\nBuilding Twine 2.x version:');
 
+		// Bundle the editor extensions into the `hydrate` string.
+		const buildHydrate = require('./editor/build/build-hydrate');
+		const generateCatalog = require('./editor/build/generate-catalog');
+		const hydrate = await buildHydrate(generateCatalog(generateCatalog.defaults));
+
 		// Process the story format templates and write the outfiles.
 		projectBuild({
 			build     : CONFIG.twine2.build,
@@ -268,7 +273,8 @@ if (_opts.build) {
 						() => this.version.major
 					),
 					version : this.version.toString(),
-					source  : sourceString
+					source  : sourceString,
+					hydrate
 				});
 
 				// Wrap the output in the `storyFormat()` function.
