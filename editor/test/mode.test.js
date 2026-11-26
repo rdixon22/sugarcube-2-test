@@ -160,6 +160,15 @@ describe('SugarCube CodeMirror mode', () => {
 		assert.ok(!tokens.some(token => hasStyle(token, 'error')));
 	});
 
+	test('legacy <<endX>> closes container X', () => {
+		const [stray] = runTokens(factory, '<<if 1>>a<<else>>b<<endif>><</for>>');
+		assert.deepEqual(stray.filter(token => hasStyle(token, 'error')).map(token => token.text), ['for']);
+		assert.equal(styleOf(stray, 'endif'), 'keyword');
+
+		const [nested] = runTokens(factory, '<<if 1>><<for _i to 0; _i lt 2; _i++>>x<<endfor>><<endif>>');
+		assert.ok(!nested.some(token => hasStyle(token, 'error')));
+	});
+
 	test('<< without a macro name is plain text', () => {
 		const [first, second] = runTokens(factory, 'Press << to go back\nNext line $x.');
 		assert.ok(!first.some(token => hasStyle(token, 'bracket') || hasStyle(token, 'keyword')));

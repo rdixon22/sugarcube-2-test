@@ -22,7 +22,7 @@ const IMAGE_OPEN_RE    = /\[[<>]?[Ii][Mm][Gg]\[/y;
 const NOWIKI_OPEN_RE   = /<nowiki>/iy;
 const HTML_OPEN_RE     = /<html>/iy;
 const SCRIPT_OPEN_RE   = /<script[^>]*>/iy;
-const SCRIPT_CLOSER_RE = /<<\/script\s*>>/g;
+const SCRIPT_CLOSER_RE = /<<(?:\/|end)script\s*>>/g;
 const SPACE_RE         = /\s+/y;
 const ARG_LINK_RE      = /\[(?:[<>]?[Ii][Mm][Gg])?\[[^\r\n]*?\]\]+/y;
 const NUMBER_RE        = /(?:0[Xx][\dA-Fa-f]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?)(?![\w$])/y;
@@ -124,6 +124,19 @@ function proseLinkToken(stream) {
 
 function createModeFactory(macroIndex) {
 	/*
+		Returns `X` if `name` is a legacy `endX` closing tag for the catalog container `X`, as SugarCube's
+		`parseBody()` accepts; otherwise null.
+	*/
+	function legacyCloserTarget(name) {
+		if (!name.startsWith('end') || macroIndex.kindOf(name) !== 'unknown') {
+			return null;
+		}
+
+		const target = name.slice(3);
+		return macroIndex.kindOf(target) !== 'unknown' && macroIndex.isContainer(target) ? target : null;
+	}
+
+	/*
 		Starts a macro tag at `<<` (or `<</`) if a macro name follows; returns false otherwise.
 	*/
 	function openMacro(stream, state) {
@@ -133,21 +146,24 @@ function createModeFactory(macroIndex) {
 			return false;
 		}
 
-		const rawName = stream.string.slice(stream.pos + 2, end);
-		const closing = rawName[0] === '/';
-		const name    = closing ? rawName.slice(1) : rawName;
+		const rawName  = stream.string.slice(stream.pos + 2, end);
+		const slashed  = rawName[0] === '/';
+		const tagName  = slashed ? rawName.slice(1) : rawName;
+		const closesTo = slashed ? tagName : legacyCloserTarget(tagName);
+		const name     = closesTo || tagName;
 
-		stream.pos += closing ? 3 : 2;
+		stream.pos += slashed ? 3 : 2;
 		state.region = 'macro-args';
 		state.macro = {
 			name,
-			kind     : macroIndex.kindOf(name),
-			closing,
-			inString : null,
-			error    : false,
-			named    : false, // whether the name token has been emitted
-			push     : false, // push `name` onto the stack at `>>`
-			popTo    : -1     // truncate the stack to this length at `>>`
+			kind       : macroIndex.kindOf(name),
+			closing    : Boolean(closesTo),
+			inString   : null,
+			error      : false,
+			nameLength : tagName.length, // length of the name token as written
+			named      : false,          // whether the name token has been emitted
+			push       : false,          // push `name` onto the stack at `>>`
+			popTo      : -1              // truncate the stack to this length at `>>`
 		};
 		return true;
 	}
@@ -300,7 +316,7 @@ function createModeFactory(macroIndex) {
 
 		if (!macro.named) {
 			macro.named = true;
-			stream.pos += macro.name.length;
+			stream.pos += macro.nameLength;
 			return macro.closing ? closingTagStyle(state) : openingTagStyle(state);
 		}
 
@@ -315,7 +331,7 @@ function createModeFactory(macroIndex) {
 		return style;
 	}
 
-	// `<<script>>` body: unstyled up to its `<</script>>`.
+	// `<<script>>` body: unstyled up to its `<</script>>` (or legacy `<<endscript>>`).
 	function scriptBodyToken(stream, state) {
 		SCRIPT_CLOSER_RE.lastIndex = stream.pos;
 		const match = SCRIPT_CLOSER_RE.exec(stream.string);
