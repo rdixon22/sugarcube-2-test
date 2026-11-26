@@ -52,6 +52,17 @@ describe('rewritePassageText', () => {
 		assert.equal(rewritePassageText(source, 'a.png', 'b.png'), source);
 	});
 
+	test('image link targets change in any macro\'s arguments; other args do not', () => {
+		assert.equal(
+			rewritePassageText('<<mywidget [img[a.png][Cave]] "Cave" [[Cave]]>>', 'Cave', 'Grotto'),
+			'<<mywidget [img[a.png][Grotto]] "Cave" [[Cave]]>>'
+		);
+		assert.equal(
+			rewritePassageText('<<linkreplace [img[a.png][Cave]]>>x<</linkreplace>>', 'Cave', 'Grotto'),
+			'<<linkreplace [img[a.png][Grotto]]>>x<</linkreplace>>'
+		);
+	});
+
 	test('skips an image target the new name cannot be written into verbatim', () => {
 		const text = '[img[a.png][Cave]]';
 		assert.equal(rewritePassageText(text, 'Cave', 'Cave]'), text);

@@ -12,8 +12,8 @@ const { passageArgs } = require('./passage-args');
 const { scanPassage } = require('./scan');
 
 /*
-	Returns every static passage reference in `text`, in source order, as macro arguments: `string` arguments
-	and `link`/`image` arguments (prose image links included) whose target is a Span.
+	Returns every static passage reference in `text`, in source order, as macro arguments: the `passageArgs` of
+	each macro, plus every image link with a target (in prose or in any macro's arguments).
 */
 function collectReferences(text) {
 	const found = [];
@@ -25,7 +25,11 @@ function collectReferences(text) {
 			}
 		}
 		else if (!item.closing) {
-			found.push(...passageArgs(item.name, parseArgs(text, item.argsStart, item.argsEnd), text));
+			const args = parseArgs(text, item.argsStart, item.argsEnd);
+			const refs = new Set(passageArgs(item.name, args, text));
+
+			// Image links are links wherever they appear, whatever the macro.
+			found.push(...args.filter(arg => refs.has(arg) || arg.type === 'image' && arg.target));
 		}
 	});
 

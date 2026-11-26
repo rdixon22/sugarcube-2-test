@@ -34,6 +34,11 @@ describe('parsePassageText', () => {
 		assert.ok(!names.has('b.png'));
 	});
 
+	test('image link targets in any macro\'s arguments', () => {
+		const names = refs('<<mywidget [img[a.png][Cave]] "Hall">> <<linkreplace [img[b.png][Den]]>>x<</linkreplace>>');
+		assert.deepEqual(names, new Set(['Cave', 'Den']));
+	});
+
 	test('single-string <<back>> and <<link>> are link text, not passages', () => {
 		assert.deepEqual(parsePassageText('<<back "Text">> <<link "Text">><</link>>'), []);
 	});
