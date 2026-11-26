@@ -8,6 +8,7 @@
 'use strict';
 
 const { BASE_KEY, FULL_KEY } = require('./version-keys');
+const { createAutocomplete } = require('./autocomplete');
 const { createMacroIndex } = require('./macro-index');
 const { createModeFactory } = require('./mode');
 const { createCommands } = require('./commands');
@@ -15,16 +16,11 @@ const { parsePassageText } = require('./references');
 const { rewritePassageText } = require('./rewrite');
 const { toolbar } = require('./toolbar');
 
-/*
-	Placeholder member; it is replaced by a real module in a later task.
-*/
-function autocomplete() {
-	return undefined;
-}
-
 function createEditorExtensions(catalog) {
-	const commands = createCommands();
-	const mode    = createModeFactory(createMacroIndex(catalog));
+	const macroIndex   = createMacroIndex(catalog);
+	const commands     = createCommands();
+	const mode         = createModeFactory(macroIndex);
+	const autocomplete = createAutocomplete(macroIndex);
 	const baseSet = {
 		codeMirror : { mode, toolbar, commands },
 		references : { parsePassageText }
